@@ -174,15 +174,308 @@ static int countComponents(int[] comp) {
         buildGraph();
     }
 
+static void showNetwork(){
+    System.out.println();
+    System.out.println("路网共有 " + n + " 个站点，" + L + " 条线路、"+ countTransferStations()+"个换乘站");
+    for(int l=0;l<L;l++){
+        ArrayList<Integer> st = lines.get(l);
+        System.out.println();
+        System.out.println("["+LINE_NAME[l]+"]共"+ st.size()+" 站，相邻两站约"+ LINE_TIME[l]+" 分钟");
+        for(int k=0;k<st.size();k++){
+            System.out.print(String.format("%3d",st.get(k))+pad(name.get(st.get(k)),22));
+            if(k%4==3) System.out.println();
+        }
+        if(st.size()%4!=0) System.out.println();
+    }
+    System.out.println();
+    System.out.print("换乘站：");
+    for (int i = 0; i < n; i++) {
+        if (lineCountOf(i) >= 2) {
+            System.out.print(name.get(i)+"("+ lineCountOf(i) + "条线路) ");
+        }
+    }
+    System.out.println();
+}
+static int countTransferStations() {
+        int c = 0;
+        for (int i = 0; i < n; i++) {
+            if (lineCountOf(i) >= 2) c++;
+        }
+        return c;
+    }
+    static String pad(String s, int width) {
+        int len =0;
+        for(int i=0;i<s.length();i++){
+            len +=(s.charAt(i)<128?1:2);
+        }
+        StringBuilder sb = new StringBuilder(s);
+        while(len<width){
+            sb.append(" ");
+            len++;
+        }
+        return sb.toString();
+    }
 
-    public static void main(String[] args) {
+    static int readInt(Scanner sc) {
+        while (true) {
+            String line = sc.nextLine().trim();
+            try {
+                return Integer.parseInt(line);
+            } catch (Exception e) {
+                System.out.print("请输入数字：");
+            }
+        }
+    }
+
+     /**
+     * 让用户输入站点编号。
+     * 输入 -2 显示站点表，输入 -1 取消。
+     */
+    static int readStation(Scanner sc, String label) {
+        while (true) {
+            System.out.print("请输入" + label + "编号（-2=查看站点表，-1=取消）：");
+            int id = readInt(sc);
+            if (id == -1) return -1;
+            if (id == -2) {
+                showNetwork();
+                continue;
+            }
+            if (id < 0 || id >= n) {
+                System.out.println("编号超出范围（0 ~ " + (n - 1) + "）");
+                continue;
+            }
+            if (down[id]) {
+                System.out.println("该站当前故障停运，请换一个。");
+                continue;
+            }
+            return id;
+        }
+    }
+
+    static void queryBFS(Scanner sc) {
+        int s = readStation(sc, "起点");
+        if(s<0) return;
+        int t = readStation(sc, "终点");
+        if(t<0) return;
+        if(s==t){
+            System.out.println("起点和终点相同，请重新选择。");
+            return;
+        }
+        int[] visited = new int[1];
+        Result r = bfs(s, t, visited);
+        if(r==null){
+            System.out.println("起点和终点不连通，请检查是否有站点故障或区间故障。");
+            return;
+        }
+        System.out.println();
+        System.out.println("经过站数最少的路径查询结果：");
+        printResult(s, t, r.path, false);
+        System.out.println("搜索过程中访问了 " + visited[0] + " 个站点。");
+    }
+
+    static void queryDijkstra(Scanner sc) {
+        System.out.println("这个功能还没完成，请先完成第 4 步。");
+    }
+
+    static void queryMinTransfer(Scanner sc) {
+        System.out.println("这个功能还没完成，请先完成第 6 步。");
+    }
+
+    static void queryMinTimeWithTransfer(Scanner sc) {
+        System.out.println("这个功能还没完成，请先完成第 6 步。");
+    }
+
+    static void faultMenu(Scanner sc) {
+        System.out.println("这个功能还没完成，请先完成第 5 步。");
+    }
+
+    static void queryDijkstraHeap(Scanner sc) {
+        System.out.println("这个功能还没完成，请先完成第 7 步。");
+    }
+
+    static class Result{
+        int[] path;
+        int visited;
+        int cost;
+    }
+
+    static int[] toArray(ArrayList<Integer> list) {
+        int[] a = new int[list.size()];
+        for (int i = 0; i < list.size(); i++) {
+            a[i] = list.get(i);
+        }
+        return a;
+    }
+
+    static Result makeResult(int[] prev, int s, int t, int cost){
+        ArrayList<Integer> list = new ArrayList<>();
+        int cur = t;
+        while(cur != -1){
+            list.add(cur);
+            if(cur == s) break;
+            cur = prev[cur];
+        }
+        if(list.get(list.size()-1) != s){
+            return null;
+        }
+        Collections.reverse(list);
+        Result r = new Result();
+        r.path = toArray(list);
+        r.cost = cost;
+        return r;
+    }
+
+    static int countTransfers(int[] path) {
+        int c = 0;
+        for (int i = 1; i + 1 < path.length; i++) {
+            int l1 = lineOf(path[i - 1], path[i]);
+            int l2 = lineOf(path[i], path[i + 1]);
+            if (l1 != l2) c++;
+        }
+        return c;
+    }
+
+     static int pathTime(int[] path, boolean withTransfer) {
+        int sum = 0;
+        for (int i = 0; i + 1 < path.length; i++) {
+            int l = lineOf(path[i], path[i + 1]);
+            if (l >= 0) sum += LINE_TIME[l];
+        }
+        if (withTransfer) sum += countTransfers(path) * TRANSFER_TIME;
+        return sum;
+    }
+
+    static String transferText(int[] path) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 1; i + 1 < path.length; i++) {
+            int l1 = lineOf(path[i - 1], path[i]);
+            int l2 = lineOf(path[i], path[i + 1]);
+            if (l1 != l2) {
+                if (sb.length() > 0) sb.append("，");
+                sb.append(name.get(path[i]))
+                  .append("（").append(LINE_NAME[l1]).append("换").append(LINE_NAME[l2]).append("）");
+            }
+        }
+        return sb.toString();
+    }
+
+    static void printSegments(int[] path) {
+        int i = 0;
+        while (i < path.length - 1) {
+            int l = lineOf(path[i], path[i + 1]);
+            int j = i;
+            while (j < path.length - 1 && lineOf(path[j], path[j + 1]) == l) {
+                j++;
+            }
+            int stops = j - i;
+            System.out.println("  " + LINE_NAME[l] + "：" + name.get(path[i]) + " → " + name.get(path[j])
+                    + "（" + stops + " 个区间，" + stops * LINE_TIME[l] + " 分钟）");
+            i = j;
+        }
+    }
+
+    static void printResult(int s, int t, int[] path, boolean withTransfer) {
+        System.out.println();
+        System.out.println("起点：" + name.get(s) + "    终点：" + name.get(t));
+        System.out.println("经过站数：" + path.length + " 站（含起终点，" + (path.length - 1) + " 个区间）");
+        System.out.println("换乘次数：" + countTransfers(path) + " 次");
+        if (countTransfers(path) > 0) {
+            System.out.println("换乘站点：" + transferText(path));
+        }
+        String timeNote = withTransfer ? "（含换乘时间）" : "（不含换乘时间）";
+        System.out.println("预计时间：" + pathTime(path, withTransfer) + " 分钟" + timeNote);
+        System.out.println("乘车路线：");
+        printSegments(path);
+        System.out.print("完整路径：");
+        for (int i = 0; i < path.length; i++) {
+            if (i > 0) System.out.print(" → ");
+            System.out.print(name.get(path[i]));
+        }
+        System.out.println();
+    }
+
+    /**
+     * 用邻接表做广度优先搜索，求经过站数最少的路径。
+     * visited[0] 会记录搜索过程中访问了多少个结点。
+     */
+    static Result bfs(int s, int t, int[] visited) {
+        int[] prev = new int[n];          // prev[v] = 在路径上 v 的前一个站
+        Arrays.fill(prev, -1);
+        boolean[] seen = new boolean[n];
+        ArrayDeque<Integer> queue = new ArrayDeque<>();
+
+        queue.addLast(s);
+        seen[s] = true;
+        int count = 0;
+
+        while (!queue.isEmpty()) {
+            int u = queue.pollFirst();
+            count++;
+            if (u == t) break;
+
+            for (int[] e : adj.get(u)) {
+                int v = e[0];
+                if (!seen[v]) {
+                    seen[v] = true;
+                    prev[v] = u;
+                    queue.addLast(v);
+                }
+            }
+        }
+        visited[0] = count;
+
+        if (!seen[t]) return null;
+        return makeResult(prev, s, t, 0);
+    }
+
+
+public static void main(String[] args) {
         System.out.println("正在加载南京地铁数据...");
         initData();
         resetFault();
-        System.out.println("路网规模：" + n + " 个站点、" + L + " 条线路");
 
         int[] comp = new int[n];
         int components = countComponents(comp);
-        System.out.println("连通性检查：" + components + " 个连通分量");
+        System.out.println("路网规模：" + n + " 个站点、" + L + " 条线路、"
+                + countTransferStations() + " 个换乘站");
+        System.out.println("连通性检查：" + components + " 个连通分量"
+                + (components == 1 ? "（整个路网连通）" : "（路网不连通）"));
+
+        Scanner sc = new Scanner(System.in);
+        while (true) {
+            System.out.println();
+            System.out.println("============== 南京地铁路径查询系统 ==============");
+            System.out.println("  1. 查看路网（线路 / 站点编号 / 换乘站）");
+            System.out.println("  2. 查询经过站数最少的路径（BFS）");
+            System.out.println("  3. 查询运行时间最短的路径（Dijkstra）");
+            System.out.println("  4. 查询换乘次数最少的路径");
+            System.out.println("  5. 查询总时间最短的路径（含换乘时间）");
+            System.out.println("  6. 连通性分析与故障模拟");
+            System.out.println("  7. 堆优化 Dijkstra 查询");
+            System.out.println("  0. 退出");
+            System.out.print("请选择：");
+            int c = readInt(sc);
+
+            if (c == 0) {
+                System.out.println("再见！");
+                break;
+            } else if (c == 1) {
+                showNetwork();
+            } else if (c == 2) {
+                queryBFS(sc);
+            } else if (c == 3) {
+                queryDijkstra(sc);
+            } else if (c == 4) {
+                queryMinTransfer(sc);
+            } else if (c == 5) {
+                queryMinTimeWithTransfer(sc);
+            } else if (c == 6) {
+                faultMenu(sc);
+            } else if (c == 7) {
+                queryDijkstraHeap(sc);
+            } else {
+                System.out.println("没有这个选项，请重新选择。");
+            }
+        }
     }
 }
