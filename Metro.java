@@ -252,6 +252,41 @@ static int countTransferStations() {
         }
     }
 
+
+    /**
+     * 用邻接表做广度优先搜索，求经过站数最少的路径。
+     * visited[0] 会记录搜索过程中访问了多少个结点。
+     */
+    static Result bfs(int s, int t, int[] visited) {
+        int[] prev = new int[n];          // prev[v] = 在路径上 v 的前一个站
+        Arrays.fill(prev, -1);
+        boolean[] seen = new boolean[n];
+        ArrayDeque<Integer> queue = new ArrayDeque<>();
+
+        queue.addLast(s);
+        seen[s] = true;
+        int count = 0;
+
+        while (!queue.isEmpty()) {
+            int u = queue.pollFirst();
+            count++;
+            if (u == t) break;
+
+            for (int[] e : adj.get(u)) {
+                int v = e[0];
+                if (!seen[v]) {
+                    seen[v] = true;
+                    prev[v] = u;
+                    queue.addLast(v);
+                }
+            }
+        }
+        visited[0] = count;
+
+        if (!seen[t]) return null;
+        return makeResult(prev, s, t, 0);
+    }
+
     static void queryBFS(Scanner sc) {
         int s = readStation(sc, "起点");
         if(s<0) return;
@@ -272,9 +307,65 @@ static int countTransferStations() {
         printResult(s, t, r.path, false);
         System.out.println("搜索过程中访问了 " + visited[0] + " 个站点。");
     }
+    
+      static Result dijkstra(int s, int t, int[] visited) {
+        int[] dist = new int[n];
+        Arrays.fill(dist, INF);
+        int[] prev = new int[n];
+        Arrays.fill(prev, -1);
+        boolean[] done = new boolean[n];
+
+        dist[s] = 0;
+        int count = 0;
+
+        for (int step = 0; step < n; step++) {
+            int u = -1;
+            for (int i = 0; i < n; i++) {
+                if (!done[i] && dist[i] < INF && (u == -1 || dist[i] < dist[u])) {
+                    u = i;
+                }
+            }
+            if (u == -1) break;
+
+            done[u] = true;
+            count++;
+            if (u == t) break;
+
+            for (int[] e : adj.get(u)) {
+                int v = e[0];
+                int w = e[1];
+                if (!done[v] && dist[u] + w < dist[v]) {
+                    dist[v] = dist[u] + w;
+                    prev[v] = u;
+                }
+            }
+        }
+        visited[0] = count;
+
+        if (dist[t] >= INF) return null;
+        return makeResult(prev, s, t, dist[t]);
+    }
+
 
     static void queryDijkstra(Scanner sc) {
-        System.out.println("这个功能还没完成，请先完成第 4 步。");
+        int s = readStation(sc, "起点");
+        if (s < 0) return;
+        int t = readStation(sc, "终点");
+        if (t < 0) return;
+        if (s == t) {
+            System.out.println("起点和终点相同。");
+            return;
+        }
+        int[] visited = new int[1];
+        Result r = dijkstra(s, t, visited);
+        if (r == null) {
+            System.out.println("两站之间不可达（可能有故障）。");
+            return;
+        }
+        System.out.println();
+        System.out.println("【运行时间最短路径 · Dijkstra】");
+        printResult(s, t, r.path, false);
+        System.out.println("搜索访问结点数：" + visited[0]);
     }
 
     static void queryMinTransfer(Scanner sc) {
@@ -285,8 +376,93 @@ static int countTransferStations() {
         System.out.println("这个功能还没完成，请先完成第 6 步。");
     }
 
+    static void showFaultEffect() {
+        String[][] pairs = {{"新街口", "禄口机场"}, {"新街口", "百家湖"}, {"南京站", "南京南站"}};
+        System.out.println("故障后典型路径：");
+        for (String[] p : pairs) {
+            int a = findByName(p[0]);
+            int b = findByName(p[1]);
+            if (a < 0 || b < 0) continue;
+            if (down[a] || down[b]) {
+                System.out.println("  " + p[0] + " → " + p[1] + "：起点或终点已停运");
+                continue;
+            }
+            int[] visited = new int[1];
+            Result r = bfs(a, b, visited);
+            if (r == null) {
+                System.out.println("  " + p[0] + " → " + p[1] + "：不可达");
+            } else {
+                System.out.println("  " + p[0] + " → " + p[1] + "：可达，" + r.path.length + " 站，"
+                        + pathTime(r.path, true) + " 分钟");
+            }
+        }
+    }
+
     static void faultMenu(Scanner sc) {
-        System.out.println("这个功能还没完成，请先完成第 5 步。");
+        
+        while (true) {
+            System.out.println();
+            System.out.println("-------- 连通性分析与故障模拟 --------");
+            System.out.println("  1. 查看当前路网连通分量");
+            System.out.println("  2. 模拟站点故障（关闭一个站）");
+            System.out.println("  3. 模拟区间故障（关闭相邻两站之间的线路）");
+            System.out.println("  4. 恢复全部线路");
+            System.out.println("  5. 查询两站是否连通");
+            System.out.println("  0. 返回主菜单");
+            System.out.print("请选择：");
+            int c = readInt(sc);
+            if (c == 0) return;
+
+            if (c == 1) {
+                showComponents();
+            } else if (c == 2) {
+                int id = readStation(sc, "要关闭的站点");
+                if (id < 0) continue;
+                down[id] = true;
+                buildGraph();
+                System.out.println();
+                System.out.println(">>> 已模拟站点故障：" + name.get(id));
+                showComponents();
+                showFaultEffect();
+            } else if (c == 3) {
+                int a = readStation(sc, "区间一端的站点");
+                if (a < 0) continue;
+                int b = readStation(sc, "区间另一端的站点");
+                if (b < 0) continue;
+                if (lineOf(a, b) < 0) {
+                    System.out.println("这两个站不是相邻站，没有直接相连的区间。");
+                    continue;
+                }
+                downA = a;
+                downB = b;
+                buildGraph();
+                System.out.println();
+                System.out.println(">>> 已模拟区间故障：" + name.get(a) + " — " + name.get(b));
+                showComponents();
+                showFaultEffect();
+            } else if (c == 4) {
+                resetFault();
+                System.out.println("已恢复全部线路。");
+                showComponents();
+            } else if (c == 5) {
+                int a = readStation(sc, "起点");
+                if (a < 0) continue;
+                int b = readStation(sc, "终点");
+                if (b < 0) continue;
+                if (down[a] || down[b]) {
+                    System.out.println("起点或终点已停运，不可乘车。");
+                    continue;
+                }
+                int[] visited = new int[1];
+                Result r = bfs(a, b, visited);
+                if (r == null) {
+                    System.out.println("结果：不可达");
+                } else {
+                    System.out.println("结果：可达，" + r.path.length + " 站，"
+                            + pathTime(r.path, true) + " 分钟");
+                }
+            }
+        }
     }
 
     static void queryDijkstraHeap(Scanner sc) {
@@ -394,39 +570,7 @@ static int countTransferStations() {
         System.out.println();
     }
 
-    /**
-     * 用邻接表做广度优先搜索，求经过站数最少的路径。
-     * visited[0] 会记录搜索过程中访问了多少个结点。
-     */
-    static Result bfs(int s, int t, int[] visited) {
-        int[] prev = new int[n];          // prev[v] = 在路径上 v 的前一个站
-        Arrays.fill(prev, -1);
-        boolean[] seen = new boolean[n];
-        ArrayDeque<Integer> queue = new ArrayDeque<>();
-
-        queue.addLast(s);
-        seen[s] = true;
-        int count = 0;
-
-        while (!queue.isEmpty()) {
-            int u = queue.pollFirst();
-            count++;
-            if (u == t) break;
-
-            for (int[] e : adj.get(u)) {
-                int v = e[0];
-                if (!seen[v]) {
-                    seen[v] = true;
-                    prev[v] = u;
-                    queue.addLast(v);
-                }
-            }
-        }
-        visited[0] = count;
-
-        if (!seen[t]) return null;
-        return makeResult(prev, s, t, 0);
-    }
+    
 
 
 public static void main(String[] args) {
