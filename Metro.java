@@ -307,6 +307,30 @@ static int countTransferStations() {
         printResult(s, t, r.path, false);
         System.out.println("搜索过程中访问了 " + visited[0] + " 个站点。");
     }
+
+    static void queryBFSMatrix(Scanner sc) {
+        int s = readStation(sc, "起点");
+        if (s < 0) return;
+        int t = readStation(sc, "终点");
+        if (t < 0) return;
+        if (s == t) {
+            System.out.println("起点和终点相同。");
+            return;
+        }
+        int[] visited = new int[1];
+        Result r = bfsMatrix(s, t, visited);
+        if (r == null) {
+            System.out.println("两站之间不可达（可能有故障）。");
+            return;
+        }
+        System.out.println();
+        System.out.println("【最少站数路径 · 邻接矩阵】");
+        printResult(s, t, r.path, false);
+        System.out.println("搜索访问结点数：" + visited[0]);
+    }
+
+    
+
     
       static Result dijkstra(int s, int t, int[] visited) {
         int[] dist = new int[n];
@@ -465,9 +489,39 @@ static int countTransferStations() {
         }
     }
 
-    static void queryDijkstraHeap(Scanner sc) {
-        System.out.println("这个功能还没完成，请先完成第 7 步。");
+    /**
+     * 用邻接矩阵做广度优先搜索，求经过站数最少的路径。
+     * 逻辑和 bfs 一样，只是找邻居时扫描矩阵的一整行。
+     */
+    static Result bfsMatrix(int s, int t, int[] visited) {
+        int[] prev = new int[n];
+        Arrays.fill(prev, -1);
+        boolean[] seen = new boolean[n];
+        ArrayDeque<Integer> queue = new ArrayDeque<>();
+
+        queue.addLast(s);
+        seen[s] = true;
+        int count = 0;
+
+        while (!queue.isEmpty()) {
+            int u = queue.pollFirst();
+            count++;
+            if (u == t) break;
+
+            for (int v = 0; v < n; v++) {
+                if (matrix[u][v] > 0 && !seen[v]) {
+                    seen[v] = true;
+                    prev[v] = u;
+                    queue.addLast(v);
+                }
+            }
+        }
+        visited[0] = count;
+
+        if (!seen[t]) return null;
+        return makeResult(prev, s, t, 0);
     }
+
 
     static class Result{
         int[] path;
@@ -610,14 +664,10 @@ public static void main(String[] args) {
             } else if (c == 3) {
                 queryDijkstra(sc);
             } else if (c == 4) {
-                queryMinTransfer(sc);
+                queryBFSMatrix(sc);
             } else if (c == 5) {
-                queryMinTimeWithTransfer(sc);
-            } else if (c == 6) {
                 faultMenu(sc);
-            } else if (c == 7) {
-                queryDijkstraHeap(sc);
-            } else {
+            }  else {
                 System.out.println("没有这个选项，请重新选择。");
             }
         }
